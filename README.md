@@ -26,11 +26,15 @@ dotnet ef database update --project backend/TaskManagement.API
 ```
 
 ### Backend
+Set a local JWT signing key (at least 32 characters) in User Secrets before starting the API:
 ```powershell
+dotnet user-secrets set "Jwt:SecretKey" "<YOUR_32_PLUS_CHAR_SECRET_KEY>" --project backend/TaskManagement.API
 dotnet run --project backend/TaskManagement.API
 ```
 - API: `http://localhost:5204`
 - Swagger: `http://localhost:5204/swagger`
+- Auth endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/me`
+- Admin endpoints: `GET /api/users`, `PATCH /api/users/{id}/role`
 
 ### Frontend
 ```powershell
