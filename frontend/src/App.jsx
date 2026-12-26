@@ -1,68 +1,52 @@
-import { useEffect, useState } from 'react';
-import apiClient from './api/client';
-import './App.css';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AppLayout } from './components/AppLayout';
+import { GuestRoute } from './components/GuestRoute';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { AuthProvider } from './context/AuthContext';
+import { DashboardPage } from './pages/DashboardPage';
+import { LoginPage } from './pages/LoginPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { SignupPage } from './pages/SignupPage';
+import { TasksPage } from './pages/TasksPage';
 
 function App() {
-  const [apiStatus, setApiStatus] = useState({
-    checked: false,
-    healthy: false,
-  });
-
-  useEffect(() => {
-    let active = true;
-
-    apiClient
-      .get('/health')
-      .then((res) => {
-        if (!active) return;
-        const ok = res.data?.status === 'Healthy' && res.data?.database === 'Connected';
-        setApiStatus({ checked: true, healthy: ok });
-      })
-      .catch(() => {
-        if (!active) return;
-        setApiStatus({ checked: true, healthy: false });
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  let statusDotClass = 'dot-pending';
-  let statusLabel = 'Connecting...';
-  if (apiStatus.checked) {
-    statusDotClass = apiStatus.healthy ? 'dot-online' : 'dot-offline';
-    statusLabel = apiStatus.healthy ? 'API Connected' : 'API Offline';
-  }
-
   return (
-    <div className="app-shell">
-      <header className="app-header">
-        <div className="app-header-inner">
-          <div className="app-brand">
-            <span className="app-brand-mark" aria-hidden="true">
-              TM
-            </span>
-            <span className="app-brand-title">Task Management</span>
-          </div>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              <GuestRoute>
+                <LoginPage />
+              </GuestRoute>
+            }
+          />
+          <Route
+            path="/signup"
+            element={
+              <GuestRoute>
+                <SignupPage />
+              </GuestRoute>
+            }
+          />
 
-          <div className="api-pill" title="Backend API and SQL Server status">
-            <span className={`status-dot ${statusDotClass}`} />
-            <span>{statusLabel}</span>
-          </div>
-        </div>
-      </header>
+          <Route
+            element={
+              <ProtectedRoute>
+                <AppLayout />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+          </Route>
 
-      <main className="app-main">
-        <section className="panel empty-workspace">
-          <h1>Task Management</h1>
-          <p>
-            Application shell is configured and connected to the ASP.NET Core backend. Sign in,
-            dashboard, and task views will be mounted here.
-          </p>
-        </section>
-      </main>
-    </div>
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 
