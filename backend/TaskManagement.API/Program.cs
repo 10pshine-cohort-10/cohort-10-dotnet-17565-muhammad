@@ -82,7 +82,7 @@ try
 catch (Exception ex) when (ex is not HostAbortedException)
 {
     Log.Fatal(ex, "TaskManagement.API terminated unexpectedly.");
-    throw;
+    Environment.ExitCode = 1;
 }
 finally
 {

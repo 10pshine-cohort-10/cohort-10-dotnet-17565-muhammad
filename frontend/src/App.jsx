@@ -28,6 +28,13 @@ function App() {
     };
   }, []);
 
+  let statusDotClass = 'dot-pending';
+  let statusLabel = 'Connecting...';
+  if (apiStatus.checked) {
+    statusDotClass = apiStatus.healthy ? 'dot-online' : 'dot-offline';
+    statusLabel = apiStatus.healthy ? 'API Connected' : 'API Offline';
+  }
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -40,22 +47,8 @@ function App() {
           </div>
 
           <div className="api-pill" title="Backend API and SQL Server status">
-            <span
-              className={`status-dot ${
-                !apiStatus.checked
-                  ? 'dot-pending'
-                  : apiStatus.healthy
-                    ? 'dot-online'
-                    : 'dot-offline'
-              }`}
-            />
-            <span>
-              {!apiStatus.checked
-                ? 'Connecting...'
-                : apiStatus.healthy
-                  ? 'API Connected'
-                  : 'API Offline'}
-            </span>
+            <span className={`status-dot ${statusDotClass}`} />
+            <span>{statusLabel}</span>
           </div>
         </div>
       </header>

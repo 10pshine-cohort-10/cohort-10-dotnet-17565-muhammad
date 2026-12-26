@@ -121,6 +121,9 @@ public sealed class GlobalExceptionHandlingMiddlewareTests
     private static async Task<ApiErrorResponse?> ReadErrorResponseAsync(HttpContext context)
     {
         context.Response.Body.Seek(0, SeekOrigin.Begin);
-        return await JsonSerializer.DeserializeAsync<ApiErrorResponse>(context.Response.Body, JsonOptions);
+        return await JsonSerializer.DeserializeAsync<ApiErrorResponse>(
+            context.Response.Body,
+            JsonOptions,
+            context.RequestAborted);
     }
 }

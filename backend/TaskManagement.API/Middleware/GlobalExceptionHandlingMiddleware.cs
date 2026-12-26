@@ -25,18 +25,24 @@ public sealed class GlobalExceptionHandlingMiddleware : IMiddleware
         _environment = environment;
     }
 
-    public async Task InvokeAsync(HttpContext context, RequestDelegate next)
+    public Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(next);
 
+        return InvokeInternalAsync(context, next);
+    }
+
+    private async Task InvokeInternalAsync(HttpContext context, RequestDelegate next)
+    {
         try
         {
             await next(context);
         }
-        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (context.RequestAborted.IsCancellationRequested)
         {
             _logger.LogInformation(
+                ex,
                 "Request {Method} {Path} was cancelled by the client. TraceId: {TraceId}",
                 context.Request.Method,
                 context.Request.Path,
