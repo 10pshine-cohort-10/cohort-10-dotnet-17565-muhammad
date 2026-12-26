@@ -56,6 +56,6 @@ Then create a project token at `http://localhost:9000` and run:
 dotnet tool restore
 dotnet sonarscanner begin /k:"task-management-tool" /s:"$PWD\SonarQube.Analysis.xml" /d:sonar.host.url="http://localhost:9000" /d:sonar.token="<YOUR_TOKEN>"
 dotnet build TaskManagement.slnx
-dotnet test TaskManagement.slnx --no-build --collect:"XPlat Code Coverage;Format=opencover" --results-directory ./TestResults
+dotnet test TaskManagement.slnx --no-build --logger "trx" --collect:"XPlat Code Coverage;Format=opencover" --results-directory ./TestResults
 dotnet sonarscanner end /d:sonar.token="<YOUR_TOKEN>"
 ```
