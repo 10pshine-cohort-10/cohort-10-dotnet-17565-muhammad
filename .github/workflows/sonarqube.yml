@@ -6,10 +6,16 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   analyze:
     name: Build, Test & Analyze
     runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
     steps:
       - name: Checkout repository
@@ -30,7 +36,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Setup Java 21 (for SonarScanner)
-        if: ${{ secrets.SONAR_TOKEN != '' && secrets.SONAR_HOST_URL != '' }}
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -47,17 +53,13 @@ jobs:
           npm run build
 
       - name: Begin SonarQube analysis
-        if: ${{ secrets.SONAR_TOKEN != '' && secrets.SONAR_HOST_URL != '' }}
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
         run: |
           dotnet sonarscanner begin \
             /k:"task-management-tool" \
+            /s:"$GITHUB_WORKSPACE/SonarQube.Analysis.xml" \
             /d:sonar.host.url="$SONAR_HOST_URL" \
-            /d:sonar.token="$SONAR_TOKEN" \
-            /d:sonar.cs.opencover.reportsPaths="**/TestResults/**/coverage.opencover.xml" \
-            /d:sonar.exclusions="**/Migrations/**,**/bin/**,**/obj/**,**/node_modules/**,**/dist/**,**/logs/**"
+            /d:sonar.token="$SONAR_TOKEN"
 
       - name: Build .NET solution
         run: dotnet build TaskManagement.slnx --configuration Release
@@ -69,7 +71,5 @@ jobs:
             --results-directory ./TestResults
 
       - name: End SonarQube analysis
-        if: ${{ secrets.SONAR_TOKEN != '' && secrets.SONAR_HOST_URL != '' }}
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        if: ${{ env.SONAR_TOKEN != '' && env.SONAR_HOST_URL != '' }}
         run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"

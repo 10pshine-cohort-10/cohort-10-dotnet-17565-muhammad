@@ -32,7 +32,8 @@ public sealed class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
             .IsRequired()
             .HasConversion<string>()
             .HasMaxLength(50)
-            .HasDefaultValue(TaskPriority.Medium);
+            .HasDefaultValue(TaskPriority.Medium)
+            .HasSentinel(TaskPriority.Medium);
 
         builder.Property(t => t.Category)
             .IsRequired()

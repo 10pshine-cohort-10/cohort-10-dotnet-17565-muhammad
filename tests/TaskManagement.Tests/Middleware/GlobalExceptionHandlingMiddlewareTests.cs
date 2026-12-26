@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -107,6 +108,39 @@ public sealed class GlobalExceptionHandlingMiddlewareTests
         Assert.Equal("Validation failed.", payload.Message);
         Assert.NotNull(payload.Errors);
         Assert.True(payload.Errors.ContainsKey("Title"));
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenArgumentExceptionThrown_Returns400WithGenericMessage()
+    {
+        var middleware = new GlobalExceptionHandlingMiddleware(_loggerMock.Object, _environmentMock.Object);
+        var context = CreateHttpContext();
+
+        await middleware.InvokeAsync(context, _ => throw new ArgumentException("Internal connection parameter invalid"));
+
+        Assert.Equal(StatusCodes.Status400BadRequest, context.Response.StatusCode);
+        var payload = await ReadErrorResponseAsync(context);
+        Assert.NotNull(payload);
+        Assert.Equal("One or more request parameters are invalid.", payload.Message);
+        Assert.Null(payload.Details);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_WhenResponseHasStarted_RethrowsOriginalException()
+    {
+        var middleware = new GlobalExceptionHandlingMiddleware(_loggerMock.Object, _environmentMock.Object);
+        var context = CreateHttpContext();
+        var responseFeature = new Mock<IHttpResponseFeature>();
+        responseFeature.SetupGet(f => f.HasStarted).Returns(true);
+        responseFeature.SetupGet(f => f.Headers).Returns(new HeaderDictionary());
+        context.Features.Set(responseFeature.Object);
+
+        var expectedException = new InvalidOperationException("Failure after response started");
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => middleware.InvokeAsync(context, _ => throw expectedException));
+
+        Assert.Same(expectedException, thrown);
     }
 
     private static DefaultHttpContext CreateHttpContext()

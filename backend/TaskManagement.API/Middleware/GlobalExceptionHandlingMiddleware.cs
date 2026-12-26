@@ -53,7 +53,7 @@ public sealed class GlobalExceptionHandlingMiddleware : IMiddleware
                 context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!context.Response.HasStarted)
         {
             await HandleExceptionAsync(context, ex);
         }
@@ -66,7 +66,7 @@ public sealed class GlobalExceptionHandlingMiddleware : IMiddleware
             AppException appEx => (appEx.StatusCode, appEx.Message, appEx.Errors),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized access.", null),
             KeyNotFoundException => (StatusCodes.Status404NotFound, "The requested resource was not found.", null),
-            ArgumentException argEx => (StatusCodes.Status400BadRequest, argEx.Message, null),
+            ArgumentException => (StatusCodes.Status400BadRequest, "One or more request parameters are invalid.", null),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred. Please try again later.", null)
         };
 
@@ -90,16 +90,6 @@ public sealed class GlobalExceptionHandlingMiddleware : IMiddleware
                 statusCode,
                 message,
                 context.TraceIdentifier);
-        }
-
-        if (context.Response.HasStarted)
-        {
-            _logger.LogWarning(
-                "Response has already started for {Method} {Path}; unable to write error payload. TraceId: {TraceId}",
-                context.Request.Method,
-                context.Request.Path,
-                context.TraceIdentifier);
-            return;
         }
 
         var response = new ApiErrorResponse

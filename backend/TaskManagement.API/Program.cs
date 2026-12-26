@@ -58,13 +58,13 @@ try
 
     var app = builder.Build();
 
-    app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
-
     app.UseSerilogRequestLogging(options =>
     {
         options.MessageTemplate =
             "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms";
     });
+
+    app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
 
     if (app.Environment.IsDevelopment())
     {
