@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SignupPage } from './pages/SignupPage';
 import { TaskDetailPage } from './pages/TaskDetailPage';
+import { TaskFormPage } from './pages/TaskFormPage';
 import { TasksPage } from './pages/TasksPage';
 
 function App() {
@@ -41,7 +42,9 @@ function App() {
           >
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/tasks" element={<TasksPage />} />
+            <Route path="/tasks/new" element={<TaskFormPage />} />
             <Route path="/tasks/:id" element={<TaskDetailPage />} />
+            <Route path="/tasks/:id/edit" element={<TaskFormPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
 
