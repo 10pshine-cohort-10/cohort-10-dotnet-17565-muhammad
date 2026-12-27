@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { extractApiError } from '../api/client';
 import { getTasks, getTaskSummary } from '../api/tasksApi';
 import { useAuth } from '../context/AuthContext';
+import { useTaskRealtime } from '../hooks/useTaskRealtime';
 import {
   formatShortDate,
   formatStatusLabel,
@@ -17,6 +18,13 @@ export function DashboardPage() {
   const [summary, setSummary] = useState(null);
   const [recentTasks, setRecentTasks] = useState([]);
   const [error, setError] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const handleRealtimeEvent = useCallback(() => {
+    setRefreshTick((prev) => prev + 1);
+  }, []);
+
+  useTaskRealtime(handleRealtimeEvent);
 
   useEffect(() => {
     let active = true;
@@ -37,7 +45,7 @@ export function DashboardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTick]);
 
   const loading = summary === null;
   const scopeLabel = isAdmin ? 'Showing all tasks across the workspace.' : 'Showing tasks created by or assigned to you.';

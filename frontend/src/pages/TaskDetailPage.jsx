@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { extractApiError } from '../api/client';
 import { deleteTask, getTaskById, updateTask } from '../api/tasksApi';
 import { useAuth } from '../context/AuthContext';
+import { useTaskRealtime } from '../hooks/useTaskRealtime';
 import {
   TASK_STATUSES,
   formatDateTime,
@@ -25,6 +26,21 @@ export function TaskDetailPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  const handleRealtimeEvent = useCallback(
+    (eventType, payload) => {
+      const numericId = Number(id);
+      if (eventType === 'TaskUpdated' && payload?.id === numericId) {
+        setTask(payload);
+      } else if (eventType === 'TaskDeleted' && payload?.id === numericId) {
+        setTask(null);
+        setError('This task was deleted.');
+      }
+    },
+    [id],
+  );
+
+  useTaskRealtime(handleRealtimeEvent);
 
   useEffect(() => {
     let active = true;

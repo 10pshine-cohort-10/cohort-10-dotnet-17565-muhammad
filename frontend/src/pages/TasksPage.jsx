@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { extractApiError } from '../api/client';
 import { getTasks } from '../api/tasksApi';
+import { useTaskRealtime } from '../hooks/useTaskRealtime';
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -23,8 +24,15 @@ export function TasksPage() {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const requestSeqRef = useRef(0);
+
+  const handleRealtimeEvent = useCallback(() => {
+    setRefreshTick((prev) => prev + 1);
+  }, []);
+
+  useTaskRealtime(handleRealtimeEvent);
 
   useEffect(() => {
     const seq = requestSeqRef.current + 1;
@@ -48,7 +56,7 @@ export function TasksPage() {
     return () => {
       clearTimeout(timer);
     };
-  }, [status, priority, category, search]);
+  }, [status, priority, category, search, refreshTick]);
 
   const updateUrlParams = (next) => {
     const params = new URLSearchParams();

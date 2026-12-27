@@ -13,19 +13,23 @@ public sealed class TaskService : ITaskService
 
     private readonly ITaskRepository _taskRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ITaskRealtimeNotifier _realtimeNotifier;
     private readonly ILogger<TaskService> _logger;
 
     public TaskService(
         ITaskRepository taskRepository,
         IUserRepository userRepository,
+        ITaskRealtimeNotifier realtimeNotifier,
         ILogger<TaskService> logger)
     {
         ArgumentNullException.ThrowIfNull(taskRepository);
         ArgumentNullException.ThrowIfNull(userRepository);
+        ArgumentNullException.ThrowIfNull(realtimeNotifier);
         ArgumentNullException.ThrowIfNull(logger);
 
         _taskRepository = taskRepository;
         _userRepository = userRepository;
+        _realtimeNotifier = realtimeNotifier;
         _logger = logger;
     }
 
@@ -96,14 +100,24 @@ public sealed class TaskService : ITaskService
             throw new ForbiddenException("Only the task creator or an administrator can delete this task.");
         }
 
+        var createdByUserId = task.CreatedByUserId;
+        var assignedToUserId = task.AssignedToUserId;
+        var deletedTaskId = task.Id;
+
         _taskRepository.Remove(task);
         await _taskRepository.SaveChangesAsync(cancellationToken);
 
         _logger.LogInformation(
             "User {UserId} deleted task {TaskId} ({Title}).",
             currentUserId,
-            task.Id,
+            deletedTaskId,
             task.Title);
+
+        await _realtimeNotifier.NotifyTaskDeletedAsync(
+            deletedTaskId,
+            createdByUserId,
+            assignedToUserId,
+            cancellationToken);
     }
 
     private async Task<IReadOnlyList<TaskDto>> GetTasksInternalAsync(
@@ -171,7 +185,9 @@ public sealed class TaskService : ITaskService
             task.Priority);
 
         var loaded = await _taskRepository.GetByIdWithUsersAsync(task.Id, cancellationToken) ?? task;
-        return MapToDto(loaded);
+        var dto = MapToDto(loaded);
+        await _realtimeNotifier.NotifyTaskCreatedAsync(dto, cancellationToken);
+        return dto;
     }
 
     private async Task<TaskDto> UpdateInternalAsync(
@@ -189,6 +205,7 @@ public sealed class TaskService : ITaskService
         var title = NormalizeRequiredField(request.Title, "Task title is required.");
         var category = NormalizeRequiredField(request.Category, "Task category is required.");
         var description = NormalizeOptionalField(request.Description);
+        var previousAssigneeUserId = task.AssignedToUserId;
 
         var assigneeChanged = request.AssignedToUserId != task.AssignedToUserId;
         if (assigneeChanged && request.AssignedToUserId.HasValue)
@@ -225,7 +242,9 @@ public sealed class TaskService : ITaskService
             task.Priority);
 
         var loaded = await _taskRepository.GetByIdWithUsersAsync(task.Id, cancellationToken) ?? task;
-        return MapToDto(loaded);
+        var dto = MapToDto(loaded);
+        await _realtimeNotifier.NotifyTaskUpdatedAsync(dto, previousAssigneeUserId, cancellationToken);
+        return dto;
     }
 
     private static void EnsureCanViewOrEdit(TaskItem task, int currentUserId, bool isAdmin)

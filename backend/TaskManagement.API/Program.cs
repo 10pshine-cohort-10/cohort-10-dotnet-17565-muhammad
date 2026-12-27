@@ -8,6 +8,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using Serilog;
 using TaskManagement.API.Data;
+using TaskManagement.API.Hubs;
 using TaskManagement.API.Middleware;
 using TaskManagement.API.Models;
 using TaskManagement.API.Options;
@@ -91,6 +92,18 @@ try
 
             options.Events = new JwtBearerEvents
             {
+                OnMessageReceived = context =>
+                {
+                    var accessToken = context.Request.Query["access_token"];
+                    var path = context.HttpContext.Request.Path;
+
+                    if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments(TaskHub.Route))
+                    {
+                        context.Token = accessToken;
+                    }
+
+                    return Task.CompletedTask;
+                },
                 OnTokenValidated = async context =>
                 {
                     var validator = context.HttpContext.RequestServices
@@ -116,7 +129,9 @@ try
     builder.Services.AddScoped<IAuthService, AuthService>();
     builder.Services.AddScoped<IUserService, UserService>();
     builder.Services.AddScoped<ITaskRepository, TaskRepository>();
+    builder.Services.AddScoped<ITaskRealtimeNotifier, TaskRealtimeNotifier>();
     builder.Services.AddScoped<ITaskService, TaskService>();
+    builder.Services.AddSignalR();
 
     var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
         ?? ["http://localhost:5173"];
@@ -179,6 +194,7 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
     app.MapControllers();
+    app.MapHub<TaskHub>(TaskHub.Route);
 
     await app.RunAsync();
 }

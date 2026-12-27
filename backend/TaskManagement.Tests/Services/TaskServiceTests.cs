@@ -6,6 +6,7 @@ using TaskManagement.API.Models;
 using TaskManagement.API.Models.Enums;
 using TaskManagement.API.Repositories.Interfaces;
 using TaskManagement.API.Services;
+using TaskManagement.API.Services.Interfaces;
 
 namespace TaskManagement.Tests.Services;
 
@@ -13,10 +14,15 @@ public sealed class TaskServiceTests
 {
     private readonly Mock<ITaskRepository> _taskRepositoryMock = new();
     private readonly Mock<IUserRepository> _userRepositoryMock = new();
+    private readonly Mock<ITaskRealtimeNotifier> _realtimeNotifierMock = new();
     private readonly Mock<ILogger<TaskService>> _loggerMock = new();
 
     private TaskService CreateSut() =>
-        new(_taskRepositoryMock.Object, _userRepositoryMock.Object, _loggerMock.Object);
+        new(
+            _taskRepositoryMock.Object,
+            _userRepositoryMock.Object,
+            _realtimeNotifierMock.Object,
+            _loggerMock.Object);
 
     [Fact]
     public async Task GetSummaryAsync_ScopesRegularUserAndUnscopesAdmin()
