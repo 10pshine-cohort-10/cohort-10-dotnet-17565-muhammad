@@ -30,11 +30,12 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Frontend install, lint (ESLint + SonarJS), and build
+      - name: Frontend install, lint (ESLint + SonarJS), test, and build
         working-directory: frontend
         run: |
           npm ci
           npm run lint
+          npm test
           npm run build
 
       - name: Build .NET solution
