@@ -45,6 +45,7 @@ dotnet run --project backend/TaskManagement.API
 - Swagger: `http://localhost:5204/swagger`
 - Auth endpoints: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/users/me`
 - Admin endpoints: `GET /api/users`, `PATCH /api/users/{id}/role`
+- Task endpoints: `GET /api/tasks`, `GET /api/tasks/summary`, `GET /api/tasks/{id}`, `POST /api/tasks`, `PUT /api/tasks/{id}`, `DELETE /api/tasks/{id}`
 
 ### Frontend
 ```powershell
