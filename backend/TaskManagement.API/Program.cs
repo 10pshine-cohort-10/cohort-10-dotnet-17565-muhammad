@@ -131,6 +131,7 @@ try
     builder.Services.AddScoped<ITaskRepository, TaskRepository>();
     builder.Services.AddScoped<ITaskRealtimeNotifier, TaskRealtimeNotifier>();
     builder.Services.AddScoped<ITaskService, TaskService>();
+    builder.Services.AddScoped<ITaskTransferService, TaskTransferService>();
     builder.Services.AddSignalR();
 
     var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()

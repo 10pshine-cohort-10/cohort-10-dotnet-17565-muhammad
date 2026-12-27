@@ -38,3 +38,38 @@ export async function updateTask(taskId, payload) {
 export async function deleteTask(taskId) {
   await apiClient.delete(`/tasks/${taskId}`);
 }
+
+export async function exportTasks(format, filters = {}) {
+  const params = { format };
+
+  if (filters.status) params.status = filters.status;
+  if (filters.priority) params.priority = filters.priority;
+  if (filters.category?.trim()) params.category = filters.category.trim();
+  if (filters.search?.trim()) params.search = filters.search.trim();
+
+  const response = await apiClient.get('/tasks/export', {
+    params,
+    responseType: 'blob',
+  });
+
+  const blobUrl = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = `tasks.${format}`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(blobUrl);
+}
+
+export async function importTasksFile(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await apiClient.post('/tasks/import', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return response.data;
+}

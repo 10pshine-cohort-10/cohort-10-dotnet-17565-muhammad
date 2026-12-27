@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { extractApiError } from '../api/client';
-import { getTasks } from '../api/tasksApi';
+import { exportTasks, getTasks, importTasksFile } from '../api/tasksApi';
 import { useTaskRealtime } from '../hooks/useTaskRealtime';
 import {
   TASK_PRIORITIES,
@@ -25,8 +25,12 @@ export function TasksPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshTick, setRefreshTick] = useState(0);
+  const [exportingFormat, setExportingFormat] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [transferNotice, setTransferNotice] = useState({ type: '', message: '', details: [] });
 
   const requestSeqRef = useRef(0);
+  const fileInputRef = useRef(null);
 
   const handleRealtimeEvent = useCallback(() => {
     setRefreshTick((prev) => prev + 1);
@@ -88,6 +92,56 @@ export function TasksPage() {
     setSearchParams({}, { replace: true });
   };
 
+  const handleExport = async (format) => {
+    setExportingFormat(format);
+    setTransferNotice({ type: '', message: '', details: [] });
+    try {
+      await exportTasks(format, { status, priority, category, search });
+    } catch (err) {
+      setTransferNotice({
+        type: 'error',
+        message: extractApiError(err, `Failed to export tasks as ${format.toUpperCase()}.`),
+        details: [],
+      });
+    } finally {
+      setExportingFormat('');
+    }
+  };
+
+  const handleFileSelected = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+
+    setImporting(true);
+    setTransferNotice({ type: '', message: '', details: [] });
+
+    try {
+      const result = await importTasksFile(file);
+      const summaryMessage =
+        result.failedCount > 0
+          ? `Imported ${result.importedCount} task(s) with ${result.failedCount} error(s).`
+          : `Imported ${result.importedCount} task(s) successfully.`;
+
+      setTransferNotice({
+        type: result.importedCount > 0 ? 'success' : 'error',
+        message: summaryMessage,
+        details: result.errors ?? [],
+      });
+      setRefreshTick((prev) => prev + 1);
+    } catch (err) {
+      setTransferNotice({
+        type: 'error',
+        message: extractApiError(err, 'Failed to import tasks file.'),
+        details: [],
+      });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="tasks-page">
       <div className="page-header">
@@ -95,10 +149,59 @@ export function TasksPage() {
           <h1>Tasks</h1>
           <p className="page-subtitle">Filter, inspect, and manage tasks.</p>
         </div>
-        <Link to="/tasks/new" className="btn btn-primary">
-          New task
-        </Link>
+        <div className="tasks-header-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={Boolean(exportingFormat)}
+            onClick={() => handleExport('csv')}
+          >
+            {exportingFormat === 'csv' ? 'Exporting...' : 'Export CSV'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={Boolean(exportingFormat)}
+            onClick={() => handleExport('json')}
+          >
+            {exportingFormat === 'json' ? 'Exporting...' : 'Export JSON'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={importing}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {importing ? 'Importing...' : 'Import'}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.json"
+            className="visually-hidden"
+            onChange={handleFileSelected}
+          />
+          <Link to="/tasks/new" className="btn btn-primary">
+            New task
+          </Link>
+        </div>
       </div>
+
+      {transferNotice.message && (
+        <div
+          className={`alert ${transferNotice.type === 'error' ? 'alert-error' : 'alert-success'}`}
+          role="status"
+        >
+          <div>{transferNotice.message}</div>
+          {transferNotice.details.length > 0 && (
+            <ul className="import-error-list">
+              {transferNotice.details.slice(0, 5).map((detail) => (
+                <li key={detail}>{detail}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <section className="panel filters-panel" aria-label="Task filters">
         <div className="filters-grid">
