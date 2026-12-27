@@ -24,6 +24,9 @@ try
 {
     Log.Information("Starting TaskManagement.API application...");
 
+    var isSeedAdminCommand = args.Length > 0 &&
+        string.Equals(args[0], "seed-admin", StringComparison.OrdinalIgnoreCase);
+
     var builder = WebApplication.CreateBuilder(args);
 
     builder.Host.UseSerilog((context, services, configuration) =>
@@ -41,6 +44,17 @@ try
 
     builder.Services.AddDbContext<AppDbContext>(options =>
         options.UseSqlServer(connectionString));
+
+    builder.Services.AddScoped<IUserRepository, UserRepository>();
+    builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+    builder.Services.AddScoped<IAdminProvisioningService, AdminProvisioningService>();
+
+    if (isSeedAdminCommand)
+    {
+        using var seedApp = builder.Build();
+        await RunSeedAdminAsync(seedApp.Services, args[1..]);
+        return;
+    }
 
     builder.Services
         .AddOptions<JwtSettings>()
@@ -74,14 +88,31 @@ try
                 RoleClaimType = ClaimTypes.Role,
                 NameClaimType = ClaimTypes.Name
             };
+
+            options.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = async context =>
+                {
+                    var validator = context.HttpContext.RequestServices
+                        .GetRequiredService<ITokenValidationService>();
+
+                    var isValid = await validator.ValidateAndSyncPrincipalAsync(
+                        context.Principal,
+                        context.HttpContext.RequestAborted);
+
+                    if (!isValid)
+                    {
+                        context.Fail("Token is invalid or has been revoked.");
+                    }
+                }
+            };
         });
 
     builder.Services.AddAuthorization();
 
     builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
-    builder.Services.AddScoped<IUserRepository, UserRepository>();
-    builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
     builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
+    builder.Services.AddScoped<ITokenValidationService, TokenValidationService>();
     builder.Services.AddScoped<IAuthService, AuthService>();
     builder.Services.AddScoped<IUserService, UserService>();
 
@@ -157,4 +188,40 @@ catch (Exception ex) when (ex is not HostAbortedException)
 finally
 {
     await Log.CloseAndFlushAsync();
+}
+
+static async Task RunSeedAdminAsync(IServiceProvider services, string[] cliArgs)
+{
+    var email = ReadOption(cliArgs, "--email") ?? Environment.GetEnvironmentVariable("SEED_ADMIN_EMAIL");
+    var fullName = ReadOption(cliArgs, "--name") ?? Environment.GetEnvironmentVariable("SEED_ADMIN_NAME");
+    var password = ReadOption(cliArgs, "--password") ?? Environment.GetEnvironmentVariable("SEED_ADMIN_PASSWORD");
+
+    if (string.IsNullOrWhiteSpace(email))
+    {
+        throw new InvalidOperationException(
+            "Admin email is required. Pass --email <address> or set SEED_ADMIN_EMAIL.");
+    }
+
+    await using var scope = services.CreateAsyncScope();
+    var provisioningService = scope.ServiceProvider.GetRequiredService<IAdminProvisioningService>();
+    var admin = await provisioningService.ProvisionAdminAsync(email, fullName, password);
+
+    Log.Information(
+        "Admin account ready: Id={UserId}, Email={Email}, Role={Role}",
+        admin.Id,
+        admin.Email,
+        admin.Role);
+}
+
+static string? ReadOption(string[] cliArgs, string flag)
+{
+    for (var i = 0; i < cliArgs.Length - 1; i++)
+    {
+        if (string.Equals(cliArgs[i], flag, StringComparison.OrdinalIgnoreCase))
+        {
+            return cliArgs[i + 1];
+        }
+    }
+
+    return null;
 }

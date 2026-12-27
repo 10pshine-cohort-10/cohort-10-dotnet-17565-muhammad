@@ -36,6 +36,10 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
             .HasMaxLength(50)
             .HasDefaultValue(UserRole.User);
 
+        builder.Property(u => u.SecurityStamp)
+            .IsRequired()
+            .HasDefaultValueSql("NEWID()");
+
         builder.Property(u => u.CreatedAt)
             .IsRequired();
     }

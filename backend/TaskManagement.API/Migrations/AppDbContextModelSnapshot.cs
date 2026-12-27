@@ -125,6 +125,11 @@ namespace TaskManagement.API.Migrations
                         .HasColumnType("nvarchar(50)")
                         .HasDefaultValue("User");
 
+                    b.Property<Guid>("SecurityStamp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 

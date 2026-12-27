@@ -18,12 +18,22 @@ Web-based task management application built with ASP.NET Core, Entity Framework 
 
 ## Running Locally
 
-### Database
+### Database & Initial Admin Provisioning
 Restore local .NET tools (`dotnet-ef` and `dotnet-sonarscanner`), update `ConnectionStrings:DefaultConnection` in `backend/TaskManagement.API/appsettings.Development.json` if needed, then apply migrations:
 ```powershell
 dotnet tool restore
 dotnet ef database update --project backend/TaskManagement.API
 ```
+
+Public registration (`POST /api/auth/register`) always creates regular `User` accounts. To provision the initial `Admin` account (or promote an existing user to `Admin`), run the operator CLI command:
+```powershell
+$env:SEED_ADMIN_EMAIL="admin@example.com"
+$env:SEED_ADMIN_NAME="System Administrator"
+$env:SEED_ADMIN_PASSWORD="<STRONG_PASSWORD_MIN_8_CHARS>"
+dotnet run --project backend/TaskManagement.API -- seed-admin
+```
+
+Note: Changing a user's role rotates their `SecurityStamp`, immediately revoking previously issued JWTs so demoted administrators cannot continue calling protected endpoints.
 
 ### Backend
 Set a local JWT signing key (at least 32 characters) in User Secrets before starting the API:

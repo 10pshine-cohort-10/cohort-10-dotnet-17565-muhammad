@@ -11,6 +11,8 @@ namespace TaskManagement.API.Services;
 
 public sealed class JwtTokenGenerator : IJwtTokenGenerator
 {
+    public const string SecurityStampClaimType = "security_stamp";
+
     private readonly JwtSettings _jwtSettings;
 
     public JwtTokenGenerator(IOptions<JwtSettings> jwtOptions)
@@ -40,6 +42,7 @@ public sealed class JwtTokenGenerator : IJwtTokenGenerator
             new(ClaimTypes.Email, user.Email),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Role, user.Role.ToString()),
+            new(SecurityStampClaimType, user.SecurityStamp.ToString("D")),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
 

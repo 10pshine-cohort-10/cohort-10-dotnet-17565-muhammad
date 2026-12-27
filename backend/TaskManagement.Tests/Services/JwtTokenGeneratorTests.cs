@@ -24,12 +24,14 @@ public sealed class JwtTokenGeneratorTests
         });
 
         var generator = new JwtTokenGenerator(options);
+        var stamp = Guid.NewGuid();
         var user = new User
         {
             Id = 42,
             FullName = "Jane Doe",
             Email = "jane@example.com",
-            Role = UserRole.Admin
+            Role = UserRole.Admin,
+            SecurityStamp = stamp
         };
 
         var (token, expiresAtUtc) = generator.GenerateToken(user);
@@ -44,6 +46,7 @@ public sealed class JwtTokenGeneratorTests
         Assert.Equal("jane@example.com", parsed.Claims.First(c => c.Type == ClaimTypes.Email).Value);
         Assert.Equal("Jane Doe", parsed.Claims.First(c => c.Type == ClaimTypes.Name).Value);
         Assert.Equal("Admin", parsed.Claims.First(c => c.Type == ClaimTypes.Role).Value);
+        Assert.Equal(stamp.ToString("D"), parsed.Claims.First(c => c.Type == JwtTokenGenerator.SecurityStampClaimType).Value);
     }
 
     [Fact]

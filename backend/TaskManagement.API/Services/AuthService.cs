@@ -54,9 +54,9 @@ public sealed class AuthService : IAuthService
         var normalizedEmail = NormalizeEmail(request.Email);
         var trimmedName = request.FullName.Trim();
 
-        if (string.IsNullOrWhiteSpace(trimmedName))
+        if (trimmedName.Length < 2)
         {
-            throw new BadRequestException("Full name is required.");
+            throw new BadRequestException("Full name must be at least 2 characters.");
         }
 
         if (await _userRepository.ExistsByEmailAsync(normalizedEmail, cancellationToken))
@@ -70,6 +70,7 @@ public sealed class AuthService : IAuthService
             FullName = trimmedName,
             Email = normalizedEmail,
             Role = UserRole.User,
+            SecurityStamp = Guid.NewGuid(),
             CreatedAt = DateTime.UtcNow
         };
         user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
