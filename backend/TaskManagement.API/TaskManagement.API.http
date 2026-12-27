@@ -25,3 +25,13 @@ Content-Type: application/json
 }
 
 ###
+
+GET {{TaskManagement.API_HostAddress}}/api/tasks/summary
+Authorization: Bearer <ACCESS_TOKEN>
+
+###
+
+GET {{TaskManagement.API_HostAddress}}/api/tasks
+Authorization: Bearer <ACCESS_TOKEN>
+
+###
