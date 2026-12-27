@@ -41,37 +41,33 @@ public sealed class UserService : IUserService
         int actingAdminId,
         CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(targetUserId, cancellationToken)
-            ?? throw new NotFoundException($"User with ID {targetUserId} was not found.");
-
-        if (user.Role == newRole)
-        {
-            return MapToDto(user);
-        }
-
-        if (user.Role == UserRole.Admin && newRole != UserRole.Admin)
-        {
-            var adminCount = await _userRepository.CountByRoleAsync(UserRole.Admin, cancellationToken);
-            if (adminCount <= 1)
-            {
-                throw new BadRequestException("Cannot demote the last remaining administrator.");
-            }
-        }
-
-        var previousRole = user.Role;
-        user.Role = newRole;
-        user.UpdatedAt = DateTime.UtcNow;
-
-        await _userRepository.SaveChangesAsync(cancellationToken);
-
-        _logger.LogInformation(
-            "Admin {AdminId} updated user {TargetUserId} role from {PreviousRole} to {NewRole}.",
-            actingAdminId,
+        var result = await _userRepository.UpdateRoleAtomicAsync(
             targetUserId,
-            previousRole,
-            newRole);
+            newRole,
+            DateTime.UtcNow,
+            cancellationToken);
 
-        return MapToDto(user);
+        if (result.User is null)
+        {
+            throw new NotFoundException($"User with ID {targetUserId} was not found.");
+        }
+
+        if (result.LastAdminBlocked)
+        {
+            throw new BadRequestException("Cannot demote the last remaining administrator.");
+        }
+
+        if (result.Changed)
+        {
+            _logger.LogInformation(
+                "Admin {AdminId} updated user {TargetUserId} role from {PreviousRole} to {NewRole}.",
+                actingAdminId,
+                targetUserId,
+                result.PreviousRole,
+                newRole);
+        }
+
+        return MapToDto(result.User);
     }
 
     private static UserDto MapToDto(User user) =>

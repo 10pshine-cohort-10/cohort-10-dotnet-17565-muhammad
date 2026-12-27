@@ -17,13 +17,13 @@ function formatDate(isoString) {
 }
 
 export function ProfilePage() {
-  const { user, isAdmin, logout, refreshUser } = useAuth();
+  const { user, isAdmin, logout, refreshUser, syncCurrentUser } = useAuth();
   const navigate = useNavigate();
 
   const [profileError, setProfileError] = useState('');
   const [users, setUsers] = useState(null);
   const [roleFeedback, setRoleFeedback] = useState({ type: '', message: '' });
-  const [updatingUserId, setUpdatingUserId] = useState(null);
+  const [pendingUserIds, setPendingUserIds] = useState(() => new Set());
 
   useEffect(() => {
     let active = true;
@@ -77,12 +77,21 @@ export function ProfilePage() {
       return;
     }
 
-    setUpdatingUserId(targetUser.id);
+    setPendingUserIds((prev) => {
+      const next = new Set(prev);
+      next.add(targetUser.id);
+      return next;
+    });
     setRoleFeedback({ type: '', message: '' });
 
     try {
       const updated = await updateUserRole(targetUser.id, newRole);
       setUsers((prev) => (prev ? prev.map((item) => (item.id === updated.id ? updated : item)) : prev));
+
+      if (updated.id === user?.id) {
+        syncCurrentUser(updated);
+      }
+
       setRoleFeedback({
         type: 'success',
         message: `Updated ${updated.fullName} to ${updated.role}.`,
@@ -93,7 +102,11 @@ export function ProfilePage() {
         message: extractApiError(err, 'Failed to update user role.'),
       });
     } finally {
-      setUpdatingUserId(null);
+      setPendingUserIds((prev) => {
+        const next = new Set(prev);
+        next.delete(targetUser.id);
+        return next;
+      });
     }
   };
 
@@ -190,7 +203,7 @@ export function ProfilePage() {
                         aria-label={`Role for ${member.fullName}`}
                         className="role-select"
                         value={member.role}
-                        disabled={updatingUserId === member.id}
+                        disabled={pendingUserIds.has(member.id)}
                         onChange={(e) => handleRoleChange(member, e.target.value)}
                       >
                         <option value="User">User</option>

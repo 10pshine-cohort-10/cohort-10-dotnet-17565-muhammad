@@ -94,6 +94,24 @@ public sealed class AuthServiceTests
     }
 
     [Fact]
+    public async Task RegisterAsync_WhenTrimmedNameShorterThanTwoChars_ThrowsBadRequestBeforeRepositoryCall()
+    {
+        var request = new RegisterRequestDto
+        {
+            FullName = " A ",
+            Email = "alice@example.com",
+            Password = "Password123!"
+        };
+
+        var sut = CreateSut();
+
+        await Assert.ThrowsAsync<BadRequestException>(() => sut.RegisterAsync(request, CancellationToken.None));
+        _userRepositoryMock.Verify(
+            r => r.ExistsByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task LoginAsync_WithValidCredentials_ReturnsAuthResponse()
     {
         var user = new User

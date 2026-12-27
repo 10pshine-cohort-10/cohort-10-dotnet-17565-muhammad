@@ -52,26 +52,36 @@ public sealed class UserServiceTests
     public async Task UpdateRoleAsync_WhenDemotingLastAdmin_ThrowsBadRequestException()
     {
         var admin = new User { Id = 1, FullName = "Only Admin", Email = "admin@example.com", Role = UserRole.Admin };
-        _userRepositoryMock.Setup(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(admin);
-        _userRepositoryMock.Setup(r => r.CountByRoleAsync(UserRole.Admin, It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        _userRepositoryMock
+            .Setup(r => r.UpdateRoleAtomicAsync(1, UserRole.User, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RoleUpdateResult(admin, UserRole.Admin, Changed: false, LastAdminBlocked: true));
 
         await Assert.ThrowsAsync<BadRequestException>(() =>
             CreateSut().UpdateRoleAsync(1, UserRole.User, actingAdminId: 1, CancellationToken.None));
-
-        _userRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
-    public async Task UpdateRoleAsync_WhenPromotingUserToAdmin_UpdatesAndSaves()
+    public async Task UpdateRoleAsync_WhenUserMissing_ThrowsNotFoundException()
     {
-        var user = new User { Id = 2, FullName = "Regular User", Email = "user@example.com", Role = UserRole.User };
-        _userRepositoryMock.Setup(r => r.GetByIdAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync(user);
-        _userRepositoryMock.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _userRepositoryMock
+            .Setup(r => r.UpdateRoleAtomicAsync(404, UserRole.Admin, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RoleUpdateResult(null, UserRole.User, Changed: false, LastAdminBlocked: false));
+
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            CreateSut().UpdateRoleAsync(404, UserRole.Admin, actingAdminId: 1, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task UpdateRoleAsync_WhenPromotingUserToAdmin_ReturnsUpdatedUserDto()
+    {
+        var user = new User { Id = 2, FullName = "Regular User", Email = "user@example.com", Role = UserRole.Admin };
+        _userRepositoryMock
+            .Setup(r => r.UpdateRoleAtomicAsync(2, UserRole.Admin, It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RoleUpdateResult(user, UserRole.User, Changed: true, LastAdminBlocked: false));
 
         var updated = await CreateSut().UpdateRoleAsync(2, UserRole.Admin, actingAdminId: 1, CancellationToken.None);
 
         Assert.Equal(UserRole.Admin, updated.Role);
-        Assert.NotNull(user.UpdatedAt);
-        _userRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(2, updated.Id);
     }
 }

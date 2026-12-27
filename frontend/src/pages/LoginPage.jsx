@@ -14,7 +14,10 @@ export function LoginPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const redirectTo = location.state?.from?.pathname || '/dashboard';
+  const savedFrom = location.state?.from;
+  const redirectTo = savedFrom
+    ? `${savedFrom.pathname}${savedFrom.search ?? ''}${savedFrom.hash ?? ''}`
+    : '/dashboard';
 
   const handleSubmit = async (event) => {
     event.preventDefault();

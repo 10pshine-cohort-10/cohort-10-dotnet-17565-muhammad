@@ -7,7 +7,7 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<App
 {
     public AppDbContext CreateDbContext(string[] args)
     {
-        var environment = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Development";
+        var environment = ResolveEnvironment();
 
         var configuration = new ConfigurationBuilder()
             .SetBasePath(Directory.GetCurrentDirectory())
@@ -27,5 +27,22 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<App
         optionsBuilder.UseSqlServer(connectionString);
 
         return new AppDbContext(optionsBuilder.Options);
+    }
+
+    private static string ResolveEnvironment()
+    {
+        var aspNetCoreEnv = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+        if (!string.IsNullOrWhiteSpace(aspNetCoreEnv))
+        {
+            return aspNetCoreEnv;
+        }
+
+        var dotnetEnv = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
+        if (!string.IsNullOrWhiteSpace(dotnetEnv))
+        {
+            return dotnetEnv;
+        }
+
+        return "Development";
     }
 }
