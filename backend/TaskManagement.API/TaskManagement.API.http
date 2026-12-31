@@ -1,0 +1,37 @@
+@TaskManagement.API_HostAddress = http://localhost:5204
+
+GET {{TaskManagement.API_HostAddress}}/api/health
+Accept: application/json
+
+###
+
+POST {{TaskManagement.API_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "fullName": "Jane Doe",
+  "email": "jane@example.com",
+  "password": "Password123!"
+}
+
+###
+
+POST {{TaskManagement.API_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "jane@example.com",
+  "password": "Password123!"
+}
+
+###
+
+GET {{TaskManagement.API_HostAddress}}/api/tasks/summary
+Authorization: Bearer <ACCESS_TOKEN>
+
+###
+
+GET {{TaskManagement.API_HostAddress}}/api/tasks
+Authorization: Bearer <ACCESS_TOKEN>
+
+###
