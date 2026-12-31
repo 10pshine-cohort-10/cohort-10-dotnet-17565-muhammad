@@ -1,0 +1,120 @@
+name: Build, Test, and SonarQube Analysis
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build, Lint & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend install, lint (ESLint + SonarJS), and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+      - name: Build .NET solution
+        run: dotnet build TaskManagement.slnx --configuration Release
+
+      - name: Run xUnit tests
+        run: |
+          dotnet test TaskManagement.slnx --configuration Release --no-build \
+            --logger "trx" \
+            --collect:"XPlat Code Coverage;Format=opencover" \
+            --results-directory ./TestResults
+
+  sonarqube:
+    name: SonarQube Analysis
+    needs: build-and-test
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check SonarQube configuration
+        id: check-sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ] && [ -n "$SONAR_HOST_URL" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: ${{ steps.check-sonar.outputs.enabled == 'true' }}
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10
+        if: ${{ steps.check-sonar.outputs.enabled == 'true' }}
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup Java 21
+        if: ${{ steps.check-sonar.outputs.enabled == 'true' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Restore local .NET tools
+        if: ${{ steps.check-sonar.outputs.enabled == 'true' }}
+        run: dotnet tool restore
+
+      - name: Begin SonarQube analysis
+        if: ${{ steps.check-sonar.outputs.enabled == 'true' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: |
+          dotnet sonarscanner begin \
+            /k:"task-management-tool" \
+            /s:"$GITHUB_WORKSPACE/SonarQube.Analysis.xml" \
+            /d:sonar.host.url="$SONAR_HOST_URL" \
+            /d:sonar.token="$SONAR_TOKEN"
+
+      - name: Build .NET solution for SonarQube
+        if: ${{ steps.check-sonar.outputs.enabled == 'true' }}
+        run: dotnet build TaskManagement.slnx --configuration Release
+
+      - name: Run xUnit tests with TRX and OpenCover reports
+        if: ${{ steps.check-sonar.outputs.enabled == 'true' }}
+        run: |
+          dotnet test TaskManagement.slnx --configuration Release --no-build \
+            --logger "trx" \
+            --collect:"XPlat Code Coverage;Format=opencover" \
+            --results-directory ./TestResults
+
+      - name: End SonarQube analysis
+        if: ${{ steps.check-sonar.outputs.enabled == 'true' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
