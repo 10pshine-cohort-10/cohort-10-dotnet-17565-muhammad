@@ -13,7 +13,7 @@ Web-based task management application built with ASP.NET Core, Entity Framework 
 ## Structure
 - `backend/TaskManagement.API` — Web API, EF Core DbContext, migrations, logging, exception middleware
 - `frontend` — React frontend
-- `tests/TaskManagement.Tests` — xUnit test project
+- `backend/TaskManagement.Tests` — xUnit test project
 - `SonarQube.Analysis.xml` & `.editorconfig` — SonarQube C# and JavaScript analysis configuration
 
 ## Running Locally

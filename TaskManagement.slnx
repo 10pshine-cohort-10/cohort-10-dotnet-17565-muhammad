@@ -1,8 +1,6 @@
 <Solution>
   <Folder Name="/backend/">
     <Project Path="backend/TaskManagement.API/TaskManagement.API.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/TaskManagement.Tests/TaskManagement.Tests.csproj" />
+    <Project Path="backend/TaskManagement.Tests/TaskManagement.Tests.csproj" />
   </Folder>
 </Solution>

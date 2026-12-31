@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -24,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\backend\TaskManagement.API\TaskManagement.API.csproj" />
+    <ProjectReference Include="..\TaskManagement.API\TaskManagement.API.csproj" />
   </ItemGroup>
 
 </Project>
